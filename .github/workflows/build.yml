@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
-      - name: Compilation tvOS (sans signature : le Mac signe à l'installation)
+      - name: "Compilation tvOS, sans signature (le Mac signe à l installation)"
         run: |
           set -o pipefail
           xcodebuild -project VideoTV.xcodeproj -scheme VideoTV -configuration Release \
