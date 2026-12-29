@@ -1,0 +1,37 @@
+name: VideoTV
+options:
+  bundleIdPrefix: one.lamas
+  deploymentTarget:
+    tvOS: "17.0"
+targets:
+  VideoTV:
+    type: application
+    platform: tvOS
+    sources: [Sources, Resources/Assets.xcassets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: one.lamas.videotv
+        PRODUCT_NAME: Video
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        TARGETED_DEVICE_FAMILY: "3"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Video
+        ITSAppUsesNonExemptEncryption: false
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+schemes:
+  VideoTV:
+    build:
+      targets:
+        VideoTV: all

@@ -1,0 +1,20 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  tvos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Compilation tvOS (sans signature : le Mac signe à l'installation)
+        run: |
+          set -o pipefail
+          xcodebuild -project VideoTV.xcodeproj -scheme VideoTV -configuration Release \
+            -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} build 2>&1 | tee build.log | xcpretty || { grep -E 'error:|❌' build.log | sort -u | head -80; exit 1; }
+          cd build/Build/Products/Release-appletvos && zip -qry ../../../../Video-tvOS.zip Video.app
+      - uses: actions/upload-artifact@v4
+        with: { name: Video-tvOS, path: Video-tvOS.zip }
