@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>one.lamas.video-renew</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/zsh</string><string>-lc</string><string>~/video-tvos/renew/renew.sh</string></array>
+  <!-- 4 h 30 et 13 h 30 (décalé de Music) ; le script ne travaille que tous les RENEW_EVERY_DAYS jours. -->
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>4</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>/tmp/video-renew.out</string>
+  <key>StandardErrorPath</key><string>/tmp/video-renew.out</string>
+</dict>
+</plist>
