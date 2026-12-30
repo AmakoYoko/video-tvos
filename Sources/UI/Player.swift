@@ -219,6 +219,7 @@ struct PlayerView: View {
     @State private var scrubTask: Task<Void, Never>?
     @State private var scrubStep: Double = 10
     @State private var panel: Panel?
+    @State private var recs = false   // rangée « À suivre » affichée (flèche bas depuis les boutons)
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case bar, back, play, fwd, chapters, audio, speed, next, chapter(Double), rec(String) }
@@ -243,14 +244,24 @@ struct PlayerView: View {
                 show(focusing: dir == .up || dir == .down ? .play : nil)
                 return
             }
+            // flèche bas depuis la ligne de boutons : la rangée « À suivre » apparaît et prend le focus
+            if dir == .down, !recs, let first = model.detail?.next.first, isButton(focus) {
+                withAnimation(.easeOut(duration: 0.3)) { recs = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focus = .rec(first.id) }
+            }
             show()
         }
         .onExitCommand {
+            if recs { withAnimation { recs = false }; focus = .play; return }
             if panel != nil { panel = nil; focus = .chapters; return }
             if controls && model.playing { controls = false; return }
             state.playing = nil
         }
-        .onChange(of: focus) { _, _ in show() }
+        .onChange(of: focus) { _, f in
+            // retour vers le haut : la rangée « À suivre » se range
+            if recs, let f, case .rec = f {} else if recs { withAnimation(.easeOut(duration: 0.3)) { recs = false } }
+            show()
+        }
         .onChange(of: model.playing) { _, p in if !p { show() } else { scheduleHide() } }
     }
 
@@ -264,7 +275,7 @@ struct PlayerView: View {
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
-            guard !Task.isCancelled, model.playing, panel == nil, scrub == nil else { return }
+            guard !Task.isCancelled, model.playing, panel == nil, scrub == nil, !recs else { return }
             controls = false
         }
     }
@@ -278,7 +289,7 @@ struct PlayerView: View {
                 if panel == .chapters { chaptersPanel.padding(.bottom, 30) }
                 if !model.isLive { scrubBar }
                 buttons.padding(.top, 30)
-                if !(model.detail?.next.isEmpty ?? true) { upNextRow.padding(.top, 34) }
+                if recs { upNextRow.padding(.top, 30).transition(.move(edge: .bottom).combined(with: .opacity)) }
             }
             .padding(.horizontal, 90)
             .padding(.top, 60)
@@ -456,8 +467,13 @@ struct PlayerView: View {
                 .padding(.vertical, 16)
             }
             .scrollClipDisabled()
+            .frame(height: 250)
         }
         .focusSection()
+    }
+
+    private func isButton(_ f: Field?) -> Bool {
+        switch f { case .back, .play, .fwd, .chapters, .audio, .speed, .next: return true; default: return false }
     }
 
     // MARK: chapitres
@@ -479,6 +495,7 @@ struct PlayerView: View {
             .padding(.vertical, 20)
         }
         .scrollClipDisabled()
+        .frame(height: 250)
         .focusSection()
         .onAppear { if let c = model.chapter { focus = .chapter(c.start) } }
     }
