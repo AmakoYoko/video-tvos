@@ -173,8 +173,8 @@ final class PlayerModel: ObservableObject {
 // ---------- boutons du lecteur : verre, blanc quand ils ont le focus, sans l'agrandissement automatique de tvOS
 struct PlayerButtonStyle: ButtonStyle {
     var round = false
-    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration, round: round) }
-    struct Body: View {
+    func makeBody(configuration: Configuration) -> some View { Inner(configuration: configuration, round: round) }
+    struct Inner: View {
         let configuration: ButtonStyleConfiguration
         let round: Bool
         @Environment(\.isFocused) private var focused
