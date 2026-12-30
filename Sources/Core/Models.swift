@@ -22,6 +22,15 @@ struct TVSection: Decodable, Identifiable {
     let subtitle: String?
     let style: String?        // landscape | channel
     let items: [TVItem]
+    var more: More? = nil     // défilement infini : suite à demander à /api/tv/feed
+}
+struct More: Decodable, Equatable {
+    let source: String
+    let page: Int
+}
+struct FeedPage: Decodable {
+    let items: [TVItem]
+    let more: More?
 }
 struct TVItem: Decodable, Identifiable, Hashable {
     let id: String

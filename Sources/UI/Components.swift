@@ -170,19 +170,41 @@ struct RowSection: View {
 
 struct GridSection: View {
     let section: TVSection
+    @State private var extra: [TVItem] = []
+    @State private var more: More?
+    @State private var started = false
+    @State private var loading = false
     private let cols = Array(repeating: GridItem(.fixed(404), spacing: 48, alignment: .top), count: 4)
+
     var body: some View {
+        let items = section.items + extra
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: section.title, subtitle: section.subtitle, inset: 80)
             LazyVGrid(columns: cols, alignment: .center, spacing: 60) {
-                ForEach(section.items) { item in
-                    if item.isChannel { ChannelCard(item: item) } else { VideoCard(item: item, width: 404) }
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                    Group {
+                        if item.isChannel { ChannelCard(item: item) } else { VideoCard(item: item, width: 404) }
+                    }
+                    // défilement infini : à 8 vignettes de la fin, on demande la suite
+                    .onAppear { if i >= items.count - 8 { Task { await loadMore() } } }
                 }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 36)
+            if loading { ProgressView().frame(maxWidth: .infinity).padding(.bottom, 40) }
         }
         .focusSection()
+        .onAppear { if !started { started = true; more = section.more } }
+    }
+
+    private func loadMore() async {
+        guard let m = more, !loading else { return }
+        loading = true
+        defer { loading = false }
+        guard let p: FeedPage = try? await API.get("/api/tv/feed?source=\(API.q(m.source))&page=\(m.page)") else { return }
+        let seen = Set((section.items + extra).map(\.id))
+        extra += p.items.filter { !seen.contains($0.id) }
+        more = p.more
     }
 }
 
@@ -204,7 +226,10 @@ struct HeroView: View {
                 .id(item.id)
                 .transition(.opacity)
             LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
-            LinearGradient(colors: [.black, .black.opacity(0.4), .clear], startPoint: .bottom, endPoint: .center)
+            // fondu progressif vers le fond de la page (pas de coupure entre le bandeau et les rangées)
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.85), location: 0.18),
+                                   .init(color: .black.opacity(0.35), location: 0.45), .init(color: .clear, location: 0.7)],
+                           startPoint: .bottom, endPoint: .top)
             VStack(alignment: .leading, spacing: 22) {
                 if let t = section.title {
                     Label(t.uppercased(), systemImage: "sparkles").font(.system(size: 22, weight: .bold)).foregroundStyle(.white.opacity(0.8))
@@ -263,6 +288,7 @@ struct PageView: View {
                     .padding(.bottom, 80)
                 }
                 .ignoresSafeArea(edges: page.sections.first?.type == "hero" ? [.top, .horizontal] : [])
+                .background(Color.black.ignoresSafeArea())
             } else if let error {
                 ErrorView(message: error) { Task { await load() } }
             } else {

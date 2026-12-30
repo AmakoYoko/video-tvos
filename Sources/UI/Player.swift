@@ -170,6 +170,28 @@ final class PlayerModel: ObservableObject {
     }
 }
 
+// ---------- boutons du lecteur : verre, blanc quand ils ont le focus, sans l'agrandissement automatique de tvOS
+struct PlayerButtonStyle: ButtonStyle {
+    var round = false
+    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration, round: round) }
+    struct Body: View {
+        let configuration: ButtonStyleConfiguration
+        let round: Bool
+        @Environment(\.isFocused) private var focused
+        var body: some View {
+            configuration.label
+                .foregroundStyle(focused ? Color.black : Color.white)
+                .background {
+                    if round { Circle().fill(focused ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial)) }
+                    else { Capsule().fill(focused ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial)) }
+                }
+                .scaleEffect(configuration.isPressed ? 0.94 : focused ? 1.05 : 1)
+                .shadow(color: .black.opacity(focused ? 0.35 : 0), radius: 12, y: 6)
+                .animation(.easeOut(duration: 0.15), value: focused)
+        }
+    }
+}
+
 // ---------- surface vidéo
 struct VideoSurface: UIViewRepresentable {
     let player: AVPlayer
@@ -199,7 +221,7 @@ struct PlayerView: View {
     @State private var panel: Panel?
     @FocusState private var focus: Field?
 
-    enum Field: Hashable { case bar, back, play, fwd, chapters, audio, speed, next, chapter(Double) }
+    enum Field: Hashable { case bar, back, play, fwd, chapters, audio, speed, next, chapter(Double), rec(String) }
     enum Panel { case chapters }
 
     var body: some View {
@@ -255,11 +277,12 @@ struct PlayerView: View {
                 Spacer()
                 if panel == .chapters { chaptersPanel.padding(.bottom, 30) }
                 if !model.isLive { scrubBar }
-                buttons.padding(.top, 34)
+                buttons.padding(.top, 30)
+                if !(model.detail?.next.isEmpty ?? true) { upNextRow.padding(.top, 34) }
             }
             .padding(.horizontal, 90)
             .padding(.top, 60)
-            .padding(.bottom, 60)
+            .padding(.bottom, 40)
         }
     }
 
@@ -302,7 +325,7 @@ struct PlayerView: View {
                     }
                 }
             }
-            .frame(height: focused ? 14 : 9)
+            .frame(height: focused ? 12 : 8)
             .animation(.easeOut(duration: 0.2), value: focused)
             HStack {
                 Text(Format.duration(shown).isEmpty ? "0:00" : Format.duration(shown))
@@ -313,6 +336,7 @@ struct PlayerView: View {
         }
         .padding(.vertical, 10)
         .focusable()
+        .focusEffectDisabled()
         .focused($focus, equals: .bar)
         .onMoveCommand { dir in
             guard focus == .bar, dir == .left || dir == .right else { return }
@@ -368,7 +392,8 @@ struct PlayerView: View {
                             if o == model.audioSelected { Label(o.displayName, systemImage: "checkmark") } else { Text(o.displayName) }
                         }
                     }
-                } label: { Label("Audio", systemImage: "waveform").font(.system(size: 24, weight: .semibold)) }
+                } label: { pillLabel("Audio", "waveform") }
+                .menuStyle(.button).buttonStyle(PlayerButtonStyle()).focusEffectDisabled()
                 .focused($focus, equals: .audio)
             }
             if !model.isLive {
@@ -379,7 +404,8 @@ struct PlayerView: View {
                             if r == model.rate { Label(t, systemImage: "checkmark") } else { Text(t) }
                         }
                     }
-                } label: { Label("Vitesse", systemImage: "gauge.with.dots.needle.50percent").font(.system(size: 24, weight: .semibold)) }
+                } label: { pillLabel("Vitesse", "gauge.with.dots.needle.50percent") }
+                .menuStyle(.button).buttonStyle(PlayerButtonStyle()).focusEffectDisabled()
                 .focused($focus, equals: .speed)
             }
             if let n = model.next {
@@ -391,25 +417,47 @@ struct PlayerView: View {
 
     private func round(_ icon: String, _ f: Field, big: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: { action(); show() }) {
-            Image(systemName: icon).font(.system(size: big ? 34 : 28, weight: .semibold)).frame(width: big ? 76 : 64, height: big ? 76 : 64)
+            Image(systemName: icon).font(.system(size: big ? 26 : 22, weight: .semibold)).frame(width: big ? 64 : 54, height: big ? 64 : 54)
         }
-        .buttonStyle(.plain)
-        .background(focus == f ? AnyShapeStyle(.white) : AnyShapeStyle(.ultraThinMaterial), in: Circle())
-        .foregroundStyle(focus == f ? .black : .white)
-        .scaleEffect(focus == f ? 1.12 : 1)
-        .animation(.easeOut(duration: 0.18), value: focus)
+        .buttonStyle(PlayerButtonStyle(round: true))
+        .focusEffectDisabled()
         .focused($focus, equals: f)
     }
     private func pill(_ title: String, _ icon: String, _ f: Field, action: @escaping () -> Void) -> some View {
-        Button(action: { action(); show() }) {
-            Label(title, systemImage: icon).font(.system(size: 24, weight: .semibold)).padding(.horizontal, 24).frame(height: 64)
+        Button(action: { action(); show() }) { pillLabel(title, icon) }
+            .buttonStyle(PlayerButtonStyle())
+            .focusEffectDisabled()
+            .focused($focus, equals: f)
+    }
+    private func pillLabel(_ title: String, _ icon: String) -> some View {
+        Label(title, systemImage: icon).font(.system(size: 22, weight: .semibold)).padding(.horizontal, 22).frame(height: 54)
+    }
+
+    // MARK: à suivre (flèche bas depuis les boutons)
+    private var upNextRow: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("À suivre").font(.system(size: 24, weight: .bold)).foregroundStyle(.white.opacity(0.85))
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 30) {
+                    ForEach(model.detail?.next ?? []) { n in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Button { state.play(n.id) } label: {
+                                ZStack(alignment: .bottomTrailing) {
+                                    RemoteImage(url: n.image).frame(width: 300, height: 169).clipped()
+                                    if let d = n.duration, d > 0 { Badge(text: Format.duration(d), color: .black.opacity(0.7)).padding(8) }
+                                }
+                            }
+                            .buttonStyle(.card)
+                            .focused($focus, equals: .rec(n.id))
+                            Text(n.title).font(.system(size: 20, weight: .semibold)).lineLimit(2).frame(width: 300, alignment: .leading)
+                        }
+                    }
+                }
+                .padding(.vertical, 16)
+            }
+            .scrollClipDisabled()
         }
-        .buttonStyle(.plain)
-        .background(focus == f ? AnyShapeStyle(.white) : AnyShapeStyle(.ultraThinMaterial), in: Capsule())
-        .foregroundStyle(focus == f ? .black : .white)
-        .scaleEffect(focus == f ? 1.08 : 1)
-        .animation(.easeOut(duration: 0.18), value: focus)
-        .focused($focus, equals: f)
+        .focusSection()
     }
 
     // MARK: chapitres
@@ -445,8 +493,8 @@ struct PlayerView: View {
         }
         .padding(24)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-        .padding(.trailing, 90).padding(.bottom, 220)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .padding(.trailing, 90).padding(.top, 170)
     }
 
     private func failure(_ msg: String) -> some View {
