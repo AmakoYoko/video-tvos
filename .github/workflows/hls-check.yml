@@ -1,0 +1,16 @@
+name: hls-check
+on:
+  workflow_dispatch:
+    inputs:
+      video: { description: "identifiant YouTube", default: "27LbdcodggM" }
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lecture HLS par AVPlayer
+        env: { VIDEO_CI_COOKIE: "${{ secrets.VIDEO_CI_COOKIE }}" }
+        run: |
+          swiftc -O Tools/hlscheck.swift -o hlscheck
+          curl -s -b "$VIDEO_CI_COOKIE" https://video.lamas.one/api/tv/hls/${{ inputs.video }}/master.m3u8 | head -12
+          ./hlscheck "https://video.lamas.one/api/tv/hls/${{ inputs.video }}/master.m3u8"
