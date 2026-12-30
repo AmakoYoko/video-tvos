@@ -10,6 +10,9 @@ final class AppState: ObservableObject {
     @Published var configError: String?
     /// Vidéo affichée en plein écran (lecteur)
     @Published var playing: PlayRequest?
+    /// Onglet affiché, et page à ouvrir dedans (appui long sur une vignette : fiche, chaîne)
+    @Published var tab = "home"
+    @Published var pendingRoute: Route?
 
     struct PlayRequest: Identifiable, Equatable {
         let id: String
@@ -40,6 +43,7 @@ final class AppState: ObservableObject {
         playing = nil
         Live.shared.disconnect()
     }
+    func open(_ r: Route) { pendingRoute = r }
     func play(_ id: String, from start: Double? = nil) {
         playing = PlayRequest(id: id, start: start)
     }

@@ -66,8 +66,22 @@ struct VideoDetail: Decodable {
     let imageFallback: String
     let resume: Double
     let playback: Playback
+    let storyboard: Storyboard?
     let chapters: [Chapter]
     let next: [TVItem]
+}
+/// Planches d'aperçus (vignettes pendant l'avance rapide)
+struct Storyboard: Decodable {
+    let pages: [String]
+    let cols: Int
+    let rows: Int
+    let interval: Double
+    let count: Int
+    func frame(at t: Double) -> Frame {
+        let n = min(max(0, count - 1), Int(t / max(interval, 0.1))), per = cols * rows, k = n % per
+        let page = pages[min(pages.count - 1, n / per)]
+        return Frame(url: page, crop: [Double(k % cols) / Double(cols), Double(k / cols) / Double(rows), 1 / Double(cols), 1 / Double(rows)])
+    }
 }
 struct Playback: Decodable {
     let hls: String

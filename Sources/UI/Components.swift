@@ -46,7 +46,8 @@ struct VideoCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            NavigationLink(value: item.isChannel ? Route.channel(item.id) : Route.video(item.id)) {
+            // clic : la vidéo démarre ; appui long : fiche, chaîne
+            Button { item.isChannel ? state.open(.channel(item.id)) : state.play(item.id) } label: {
                 ZStack(alignment: .bottomTrailing) {
                     RemoteImage(url: item.image)
                         .frame(width: width, height: width * 9 / 16)
@@ -62,6 +63,14 @@ struct VideoCard: View {
                 .frame(width: width, height: width * 9 / 16)
             }
             .buttonStyle(.card)
+            .contextMenu {
+                if !item.isChannel {
+                    Button { state.play(item.id) } label: { Label("Lecture", systemImage: "play.fill") }
+                    if (item.progress ?? 0) > 0.02 { Button { state.play(item.id, from: 0) } label: { Label("Depuis le début", systemImage: "arrow.counterclockwise") } }
+                    Button { state.open(.video(item.id)) } label: { Label("Infos et chapitres", systemImage: "info.circle") }
+                    if let c = item.channelId { Button { state.open(.channel(c)) } label: { Label(item.subtitle ?? "Chaîne", systemImage: "person.crop.circle") } }
+                }
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.system(size: 24, weight: .semibold)).lineLimit(2)
                 if !item.caption.isEmpty {
@@ -127,13 +136,14 @@ struct SectionView: View {
 struct SectionHeader: View {
     let title: String?
     let subtitle: String?
+    var inset: CGFloat = 80
     var body: some View {
         if let title {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text(title).font(.system(size: 34, weight: .bold))
                 if let subtitle { Text(subtitle).font(.system(size: 22)).foregroundStyle(.secondary) }
             }
-            .padding(.horizontal, 80)
+            .padding(.horizontal, inset)
         }
     }
 }
@@ -160,16 +170,16 @@ struct RowSection: View {
 
 struct GridSection: View {
     let section: TVSection
-    private let cols = [GridItem(.adaptive(minimum: 400, maximum: 460), spacing: 48, alignment: .top)]
+    private let cols = Array(repeating: GridItem(.fixed(404), spacing: 48, alignment: .top), count: 4)
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: section.title, subtitle: section.subtitle)
-            LazyVGrid(columns: cols, alignment: .leading, spacing: 60) {
+            SectionHeader(title: section.title, subtitle: section.subtitle, inset: 80)
+            LazyVGrid(columns: cols, alignment: .center, spacing: 60) {
                 ForEach(section.items) { item in
-                    if item.isChannel { ChannelCard(item: item) } else { VideoCard(item: item, width: 420) }
+                    if item.isChannel { ChannelCard(item: item) } else { VideoCard(item: item, width: 404) }
                 }
             }
-            .padding(.horizontal, 80)
+            .frame(maxWidth: .infinity)
             .padding(.vertical, 36)
         }
         .focusSection()
@@ -189,7 +199,8 @@ struct HeroView: View {
         let item = items[min(index, items.count - 1)]
         ZStack(alignment: .bottomLeading) {
             RemoteImage(url: item.imageHQ ?? item.image, fallback: item.image)
-                .frame(maxWidth: .infinity).frame(height: 900).clipped()
+                .containerRelativeFrame(.horizontal)
+                .frame(height: 900).clipped()
                 .id(item.id)
                 .transition(.opacity)
             LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
@@ -219,6 +230,7 @@ struct HeroView: View {
             .padding(.leading, 90)
             .padding(.bottom, 80)
         }
+        .containerRelativeFrame(.horizontal)
         .frame(height: 900)
         .focusSection()
         .onReceive(timer) { _ in
@@ -250,7 +262,7 @@ struct PageView: View {
                     }
                     .padding(.bottom, 80)
                 }
-                .ignoresSafeArea(edges: page.sections.first?.type == "hero" ? .top : [])
+                .ignoresSafeArea(edges: page.sections.first?.type == "hero" ? [.top, .horizontal] : [])
             } else if let error {
                 ErrorView(message: error) { Task { await load() } }
             } else {

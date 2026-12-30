@@ -34,7 +34,7 @@ struct RootView: View {
             if !state.paired {
                 PairView()
             } else if let cfg = state.config {
-                TabView {
+                TabView(selection: $state.tab) {
                     ForEach(cfg.tabs) { tab in
                         TabContent(tab: tab)
                             .tabItem { Label(tab.title, systemImage: tab.icon) }
@@ -55,8 +55,10 @@ struct RootView: View {
 
 struct TabContent: View {
     let tab: TVTab
+    @EnvironmentObject var state: AppState
+    @State private var path = NavigationPath()
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if tab.id == "search" { SearchView() } else { PageView(name: tab.id) }
             }
@@ -66,6 +68,11 @@ struct TabContent: View {
                 case .channel(let id): ChannelView(id: id)
                 }
             }
+        }
+        .onChange(of: state.pendingRoute) { _, r in
+            guard let r, state.tab == tab.id else { return }
+            path.append(r)
+            state.pendingRoute = nil
         }
     }
 }
